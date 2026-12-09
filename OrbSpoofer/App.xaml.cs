@@ -47,19 +47,21 @@ public partial class App : Application
             GameName = null;
             QuestId = null;
             string? discordAppId = null;
+            var stackIndex = 0;
             for (int i = 0; i < e.Args.Length - 1; i++)
             {
                 if (e.Args[i] == "--exe-path") ExePathToCleanup = e.Args[i + 1];
                 if (e.Args[i] == "--game-name") GameName = e.Args[i + 1];
                 if (e.Args[i] == "--quest-id") QuestId = e.Args[i + 1];
                 if (e.Args[i] == "--discord-app-id") discordAppId = e.Args[i + 1];
+                if (e.Args[i] == "--stack-index") int.TryParse(e.Args[i + 1], out stackIndex);
             }
             // Without an app id there is no presence at all for apps absent from
             // applications/detectable, so the timer sends one over IPC while it runs.
             if (!string.IsNullOrEmpty(discordAppId))
                 _discordIpc = DiscordIpc.TryConnect(discordAppId, GameName);
             Exit += (_, _) => _discordIpc?.Dispose();
-            var timer = new UI.Windows.TimerWindow(Config.TimerDurationMinutes, ExePathToCleanup, GameName, QuestId);
+            var timer = new UI.Windows.TimerWindow(Config.TimerDurationMinutes, ExePathToCleanup, GameName, QuestId, stackIndex);
             MainWindow = timer;
             timer.Show();
         }

@@ -20,7 +20,7 @@ public partial class TimerWindow : Wpf.Ui.Controls.FluentWindow
     private static readonly SolidColorBrush CompleteBrush =
         new((Color)ColorConverter.ConvertFromString(Config.TimerCompleteColor));
 
-    public TimerWindow(int durationMinutes, string? exePathToCleanup = null, string? gameName = null, string? questId = null)
+    public TimerWindow(int durationMinutes, string? exePathToCleanup = null, string? gameName = null, string? questId = null, int stackIndex = 0)
     {
         InitializeComponent();
 
@@ -32,19 +32,22 @@ public partial class TimerWindow : Wpf.Ui.Controls.FluentWindow
         GameNameText.Text = gameName ?? "Unknown";
         GameNameText.ToolTip = gameName ?? "Unknown";
 
-        CenterOnScreen();
+        CenterOnScreen(stackIndex);
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += Timer_Tick;
         _timer.Start();
     }
 
-    private void CenterOnScreen()
+    private void CenterOnScreen(int stackIndex = 0)
     {
         var screenWidth = SystemParameters.PrimaryScreenWidth;
         var screenHeight = SystemParameters.PrimaryScreenHeight;
-        Left = (screenWidth - Width) / 2;
-        Top = (screenHeight - Height) / 2;
+        // Run All opens several timers at once: cascade them in 30 px steps so each
+        // quest stays visible and individually closable.
+        var offset = (stackIndex % 5) * 30;
+        Left = (screenWidth - Width) / 2 + offset;
+        Top = (screenHeight - Height) / 2 + offset;
     }
 
     private void Cleanup()

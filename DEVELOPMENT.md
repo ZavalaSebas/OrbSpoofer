@@ -12,7 +12,7 @@ OrbSpoofer/
 │   ├── MainWindow.xaml.cs         # Thin code-behind (66L): popup positioning, sidebar width sync, Welcome/Update dialogs
 │   ├── ViewModels/                # MVVM (CommunityToolkit.Mvvm ObservableObject + RelayCommand)
 │   │   ├── MainViewModel.cs       # Shell: NavigationView enum, SidebarCollapsed, CurrentView, status, delegates to sub-VMs
-│   │   ├── QuestsViewModel.cs     # Quests: LoadQuests, Spoof, ToggleCompleted, RunAll sequence, FileSystemWatcher
+│   │   ├── QuestsViewModel.cs     # Quests: LoadQuests, Spoof, ToggleCompleted, parallel RunAll, FileSystemWatcher
 │   │   ├── UnifiedSearchViewModel.cs # Unified: parallel Discord+Steam → Merge, image resolve, Spoof routing
 │   │   ├── DatabaseSearchViewModel.cs # DB search: debounce 150ms, SearchGames, ResolveGameImages (Parallel 5)
 │   │   ├── SteamSearchViewModel.cs # Steam: SearchGamesAsync, Spoof (FetchAppInfo → WriteAppManifest → CreateSteamFakeGame)
@@ -42,7 +42,7 @@ OrbSpoofer/
 │   │   ├── SteamGameDisplayItem.cs# Display model for Steam search + CDN image URL
 │   │   ├── QuestItem.cs           # Display model for active quests
 │   │   ├── UnifiedSearchItem.cs   # Merged Discord + Steam search row
-│   │   └── DiscordGame.cs         # Discord detectable game entry (+ SteamAppId, IconHash)
+│   │   └── DiscordGame.cs         # Discord detectable game entry (+ SteamAppIds, IconHash)
 │   ├── Helpers/
 │   │   ├── DialogService.cs       # IDialogService → InfoDialog, UrlLauncher
 │   │   └── TaskExtensions.cs      # FireAndForget
@@ -57,7 +57,7 @@ OrbSpoofer/
 │       ├── WelcomeWindow.xaml.cs  # First-launch welcome + version-checked sentinel
 │       ├── InfoDialog.xaml.cs     # Themed dialog for warnings (no executable, etc.)
 │       └── ConfirmDialog.xaml.cs  # Themed yes/no + informed-consent dialog (restart prompt, etc.)
-├── OrbSpoofer.Tests/              # xUnit test project (131 tests)
+├── OrbSpoofer.Tests/              # xUnit test project (139 tests)
 │   ├── DiscordDatabaseTests.cs    # Search, filtering, exe matching, Steam SKU helpers
 │   ├── SteamServiceTests.cs       # Manifest generation, depots, ParseAppInfo, install paths
 │   ├── UnifiedSearchTests.cs      # Merge, badges, de-duplication, manual fallback
@@ -128,7 +128,7 @@ Benefits: human-readable, merge-friendly, no VS-generated garbage.
 - The HTTP client timeout is `Config.RequestTimeout` (10 seconds)
 - Assembly version must match csproj `<Version>` or the update check will compare wrong values
 
-## Tests (131 xUnit tests)
+## Tests (139 xUnit tests)
 
 Run with: `dotnet test OrbSpoofer.slnx`
 
@@ -157,7 +157,7 @@ Steam Quest mode creates an appmanifest + fake executable to make Discord detect
 
 ### Flow
 1. User searches by game name → `SteamService.SearchGamesAsync()` queries the Steam Store API
-2. User selects a game → `SteamService.FetchAppInfoAsync()` → `ParseAppInfo()` gets executable, installdir, depot ID from SteamCMD API
+2. User selects a game → `SteamService.FetchAppInfoAsync()` → `ParseAppInfo()` gets executable, installdir, depot ID from SteamCMD API. Quests with several linked Steam SKUs (Marathon: base `3065800` + *Server Slam* demo `4254230`) go through `FetchQuestAppInfoAsync()`, which fetches each candidate and lets `PickBestInfo()` choose the base `Game` app — demos/betas are never credited
 3. `SteamService.WriteAppManifest()` generates the `.acf` file in `steamapps/`. Quest spoofs pass `fullyInstalled: true` and get a minimal manifest with `StateFlags 4` (FullyInstalled) — with the default `1026` (UpdateRequired|UpdateStarted) Discord keeps the app as update-pending and never credits the quest
 4. `GameFaker.CreateSteamFakeGame()` copies the OrbSpoofer exe to `GetInstallExePath(steamPath, installDir, executable)` (supports nested paths like `Binaries/Win64/...`)
 5. The fake process is launched (`LaunchExecutable` passes `--discord-app-id` so the timer process can set Discord activity over IPC; quest spoofing passes the quest's `application.id`, Steam mode the matching Discord app)
@@ -181,7 +181,8 @@ Any failure is non-fatal: the spoof continues with the old behaviour and the sta
 - Missing `config` does not throw; launch entries without `oslist` default to Windows
 - Skips Easy Anti-Cheat / BattlEye launcher names (`start_protected_game.exe`, etc.)
 - Redistributable depots (`depotfromapp`, `sharedinstall`) are skipped so the real game depot is used
-- `DiscordVerifiedExes` maps known Steam AppIDs to the Discord-verified shipping binary (e.g. Tokon `3787240`)
+- `DiscordVerifiedExes` maps known Steam AppIDs to the Discord-verified shipping binary (e.g. Tokon `3787240`, Marathon `3065800` → `Marathon.exe`)
+- Steam often publishes only a launcher (`MarathonLauncher.exe`). `StripLauncherSuffix()` swaps it for the game binary in the same folder (`Marathon.exe`; a bare `Launcher.exe` falls back to `<game>.exe`), because that is the process Discord matches
 
 ### InstalledDepots
 The full appmanifest's `InstalledDepots` section must be populated with the depot ID (same data as `StagedDepots`) so Steam recognizes the game as partially installed. Quest manifests are minimal (appid, name, StateFlags, installdir) and skip depots entirely.
@@ -241,7 +242,7 @@ The timer process therefore has to stay alive for the whole duration — it is b
 7. Quests are sorted: active first, playable before video/stream, then by expiry; completed last
 8. Spoofable quests are resolved against `DiscordDatabase.Games` (`FindForQuest`: id first, then whole-word name) — only apps with a Steam SKU and no win32 executable are flagged `NeedsSteamMode = true` (the ⚠ Steam required chip). Non-spoofable quests (video/stream/activity) skip this and open Discord instead
 9. `SpoofAsync` spoofs `PLAY_ON_DESKTOP` via `GameFaker` (auto-routing to Steam mode when there is a Steam SKU but no win32 exe, falling back to app metadata when the app is missing from the DB — only then does it pass the quest's app id so the timer can publish Discord activity over IPC, see above); anything else opens quest home in the **Discord desktop app** via deep link (`discord://-/quest-home`) with browser fallback (`https://discord.com/quest-home`) through `UrlLauncher.OpenDiscordQuestHome()`. Watching a video outside Discord grants no progress — the client reports `video-progress` to your account, so enrollment + watching must happen inside Discord
-10. `Run All` only queues spoofable, non-completed quests; video/stream quests are never auto-run
+10. `Run All` launches **every** spoofable, non-completed quest at once (video/stream quests are never auto-run): all fake timers run in parallel and are cascaded 30 px apart via `--stack-index`, so each window stays visible. A manual close (exit code 1) stops only that quest; the header button becomes Stop and cancels the whole batch, killing the remaining timers and deleting tracked Steam manifests once. Steam manifests are kept until the batch finishes, because deleting them early would break other Steam quests still counting down
 11. Display filtering (region preference, type chips) runs through `ICollectionView.Filter` — inserts filter live, explicit `Refresh()` only on user filter actions, so background reloads never flash. Counts (`Run All` / Auto / Claim) follow the visible set
 12. The list groups by `TaskLabel` with divider headers; source order already puts playable first and completed last inside each group
 
@@ -536,4 +537,4 @@ bump v1.2.0
 | `OrbSpoofer/Helpers/DialogService.cs` | Themed dialogs (`InfoDialog`, `ConfirmDialog`) |
 | `OrbSpoofer/Services/NetworkHelper.cs` | HTTP client with User-Agent, JSON fetching, file download |
 | `.github/workflows/release.yml` | CI/CD: build → test → release on version bump |
-| `OrbSpoofer.Tests/` | 131 xUnit tests |
+| `OrbSpoofer.Tests/` | 139 xUnit tests |

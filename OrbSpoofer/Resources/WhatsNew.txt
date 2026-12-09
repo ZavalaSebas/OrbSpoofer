@@ -1,4 +1,4 @@
-More supported quests: Firefox Browser and EA Sports FC 27 now work
-Bug fixes: quests resolve to the right game and no longer show a false "Steam required"
-Steam and Discord restart for you when a Steam quest needs it, right from the app
-All dialogs now match the app theme, including restart and error messages
+Run All now starts every quest at the same time, each in its own timer window
+Closing one timer stops only that quest; Stop cancels the whole batch
+Marathon quest fixed: the spoof now uses the base game and the real Marathon.exe
+Launcher-only Steam games now spoof the actual game binary

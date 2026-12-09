@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OrbSpoofer.Models;
 using OrbSpoofer.Services;
 
 namespace OrbSpoofer.Tests;
@@ -157,6 +158,78 @@ public class SteamServiceTests
         Assert.Equal("Binaries/Win64/MTFSSteam-Win64-Shipping.exe", info!.Executable);
         Assert.Equal("MTFS", info.InstallDir);
         Assert.Equal("3787241", info.DepotId);
+    }
+
+    [Fact]
+    public void ParseAppInfo_Marathon_UsesVerifiedGameExe()
+    {
+        var json = JsonDocument.Parse("""
+            {"data":{"3065800":{
+              "common":{"name":"Marathon","type":"Game"},
+              "config":{
+                "installdir":"Marathon",
+                "launch":{"0":{"config":{"oslist":"windows"},"executable":"MarathonLauncher.exe"}}
+              }
+            }}}
+            """).RootElement;
+
+        var info = SteamService.ParseAppInfo(json, 3065800);
+
+        Assert.NotNull(info);
+        Assert.Equal("Marathon", info!.Name);
+        Assert.Equal("Marathon", info.InstallDir);
+        Assert.Equal("Marathon.exe", info.Executable);
+    }
+
+    [Fact]
+    public void PickBestInfo_PrefersBaseGameOverDemoSku()
+    {
+        // Discord lists the Server Slam demo (4254230) before the real game; the
+        // quest is credited on 3065800, so the demo must never win.
+        var demo = new SteamAppInfo { AppId = 4254230, Type = "Demo", Name = "Marathon Server Slam" };
+        var game = new SteamAppInfo { AppId = 3065800, Type = "Game", Name = "Marathon" };
+
+        var picked = SteamService.PickBestInfo([demo, game], "Marathon");
+
+        Assert.NotNull(picked);
+        Assert.Equal(3065800, picked!.AppId);
+    }
+
+    [Fact]
+    public void PickBestInfo_NoBaseGame_FallsBackToClosestName()
+    {
+        var demo = new SteamAppInfo { AppId = 4254230, Type = "Demo", Name = "Marathon Server Slam" };
+        var other = new SteamAppInfo { AppId = 999, Type = "Demo", Name = "Something Else" };
+
+        var picked = SteamService.PickBestInfo([other, demo], "Marathon");
+
+        Assert.Equal(4254230, picked!.AppId);
+    }
+
+    [Fact]
+    public void PickBestInfo_Empty_ReturnsNull()
+    {
+        Assert.Null(SteamService.PickBestInfo([], "Marathon"));
+    }
+
+    [Fact]
+    public void StripLauncherSuffix_ReplacesLauncherWithGameBinary()
+    {
+        Assert.Equal("Marathon.exe", SteamService.StripLauncherSuffix("MarathonLauncher.exe", "Marathon"));
+        Assert.Equal("Bin/Game.exe", SteamService.StripLauncherSuffix("Bin/GameLauncher.exe", "Game"));
+    }
+
+    [Fact]
+    public void StripLauncherSuffix_BareLauncher_UsesGameName()
+    {
+        Assert.Equal("Marathon.exe", SteamService.StripLauncherSuffix("Launcher.exe", "Marathon"));
+    }
+
+    [Fact]
+    public void StripLauncherSuffix_NonLauncher_ReturnsNull()
+    {
+        Assert.Null(SteamService.StripLauncherSuffix("game.exe", "Game"));
+        Assert.Null(SteamService.StripLauncherSuffix("", "Game"));
     }
 
     [Fact]

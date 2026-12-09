@@ -140,12 +140,13 @@ public class DiscordDatabase
                     if (!string.Equals(dist, "steam", StringComparison.OrdinalIgnoreCase))
                         continue;
                     if (sku.TryGetProperty("id", out var steamId) &&
-                        int.TryParse(steamId.GetString(), out var parsed))
-                    {
-                        game.SteamAppId = parsed;
-                        break;
-                    }
+                        int.TryParse(steamId.GetString(), out var parsed) &&
+                        !game.SteamAppIds.Contains(parsed))
+                        game.SteamAppIds.Add(parsed);
                 }
+                // Keep the first SKU for the existing single-id call sites; quest
+                // spoofs later choose the base "Game" entry among all of them.
+                game.SteamAppId = game.SteamAppIds.Count > 0 ? game.SteamAppIds[0] : null;
             }
 
             Games.Add(game);
@@ -263,7 +264,7 @@ public class DiscordDatabase
     }
 
     public DiscordGame? FindBySteamAppId(int steamAppId) =>
-        Games.FirstOrDefault(g => g.SteamAppId == steamAppId);
+        Games.FirstOrDefault(g => g.SteamAppId == steamAppId || g.SteamAppIds.Contains(steamAppId));
 
     /// <summary>Resolves the detectable game behind a quest: exact application id
     /// first, then a whole-word name match (see <see cref="FindBestNameMatch"/>).</summary>

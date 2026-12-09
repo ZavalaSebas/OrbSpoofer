@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.5.0] - 2026-12-09
+
+### Added
+- **Parallel `Run All`:** every spoofable quest now starts at the same time instead of one 15-minute round after another. Each timer cascades on screen, closing one timer only stops that quest, and the Stop button still cancels the whole batch. Steam manifests are kept until the batch finishes.
+
+### Fixed
+- **Marathon quest:** Discord links both the base game (`3065800`) and the *Server Slam* demo (`4254230`), while Steam only exposes `MarathonLauncher.exe`. Spoofs now pick the base game among every linked Steam SKU and place `Marathon.exe` in `steamapps/common/Marathon/`, so restarting Steam + Discord actually credits the quest instead of spoofing a demo folder Discord never watches
+- **Launcher-only Steam entries:** when Steam's launch entry is `*Launcher.exe`, the spoof now strips the suffix (`MarathonLauncher.exe` → `Marathon.exe`) instead of launching a process Discord doesn't match
+
 ## [2.4.0] - 2026-10-30
 
 ### Added

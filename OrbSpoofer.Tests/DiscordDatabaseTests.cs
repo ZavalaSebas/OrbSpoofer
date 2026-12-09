@@ -168,6 +168,22 @@ public class DiscordDatabaseTests
     }
 
     [Fact]
+    public void FindBySteamAppId_MatchesAnyLinkedSku()
+    {
+        var db = new DiscordDatabase();
+        db.Games.Add(new DiscordGame
+        {
+            Id = "marathon",
+            Name = "Marathon",
+            SteamAppId = 4254230,
+            SteamAppIds = [4254230, 3065800]
+        });
+
+        Assert.Equal("marathon", db.FindBySteamAppId(4254230)?.Id);
+        Assert.Equal("marathon", db.FindBySteamAppId(3065800)?.Id);
+    }
+
+    [Fact]
     public void NeedsSteamSpoof_NoWin32ButSteamSku_ReturnsTrue()
     {
         var game = new DiscordGame { Id = "tokon", SteamAppId = 3787240 };

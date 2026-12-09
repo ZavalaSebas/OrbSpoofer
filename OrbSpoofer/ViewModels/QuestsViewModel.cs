@@ -108,6 +108,11 @@ public partial class QuestsViewModel : ObservableObject
     {
         try
         {
+            // A timer finishing during Run All writes the completion file too. Doing
+            // the per-quest cleanup here would delete Steam manifests that other
+            // quests in the batch still need; RunAllAsync reloads and cleans once.
+            if (IsRunningAll) return;
+
             string? finishedName = ActiveSpoofQuestName;
             if (finishedName is not null)
             {
@@ -436,7 +441,9 @@ public partial class QuestsViewModel : ObservableObject
     private void RefreshActionButtons()
     {
         var visible = VisibleQuests().ToList();
-        CanRunAll = !IsRunningAll && visible.Any(q => !q.IsCompleted && q.IsSpoofable);
+        // While a batch is running the same button is the Stop control, so it must
+        // stay available even if the list reloads mid-run.
+        CanRunAll = IsRunningAll || visible.Any(q => !q.IsCompleted && q.IsSpoofable);
         CanAutoVideos = _officialOn && !IsAutoRunning && visible.Any(q => !q.IsCompleted && q.IsVideoQuest);
         VisibleQuestCount = visible.Count;
         PlayableQuestCount = visible.Count(q => q.IsSpoofable);
@@ -764,14 +771,15 @@ public partial class QuestsViewModel : ObservableObject
         }
     }
 
-    // Run All — AllowConcurrentExecutions so the same button can be used to Stop while running
+    // Run All — launches every spoofable quest at once and waits for the whole set.
+    // AllowConcurrentExecutions so the same button can be used to Stop while running.
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task RunAllAsync()
     {
         if (IsRunningAll)
         {
             _runAllCts?.Cancel();
-            StatusMessage = "Stopping quest sequence after the current one...";
+            StatusMessage = "Stopping all quests...";
             return;
         }
         var pending = VisibleQuests().Where(q => !q.IsCompleted && q.IsSpoofable).ToList();
@@ -780,82 +788,110 @@ public partial class QuestsViewModel : ObservableObject
         IsRunningAll = true;
         _runAllCts = new CancellationTokenSource();
         CanRunAll = true;
-        RunAllText = $"Running 0/{pending.Count} — click to stop";
+        RunAllText = $"Starting 0/{pending.Count} — click to stop";
         var anyCompleted = false;
+
+        // Each timer is its own process, so every quest can count down in parallel
+        // instead of waiting a full 15-minute round per quest.
+        var running = new List<(QuestItem Quest, System.Diagnostics.Process Process)>();
+        var failed = 0;
 
         try
         {
+            var ct = _runAllCts.Token;
+
             for (int i = 0; i < pending.Count; i++)
             {
+                if (ct.IsCancellationRequested) break;
                 var quest = pending[i];
-                if (_runAllCts.Token.IsCancellationRequested) break;
-                StatusMessage = $"[{i + 1}/{pending.Count}] Running quest: {quest.GameName} (15 min)...";
-                RunAllText = $"Running {i + 1}/{pending.Count} — click to stop";
+                RunAllText = $"Starting {running.Count + failed + 1}/{pending.Count} — click to stop";
+                StatusMessage = $"[{i + 1}/{pending.Count}] Starting: {quest.GameName} ({Config.TimerDurationMinutes} min)...";
 
-                var launched = await RunSingleAsync(quest);
-                if (launched == null) { StatusMessage = $"[{i + 1}/{pending.Count}] Could not run: {quest.GameName} — skipping"; continue; }
-
-                bool wasCancelled = false;
-                if (launched.Value.process != null)
-                {
-                    try { await launched.Value.process.WaitForExitAsync(_runAllCts.Token); }
-                    catch (OperationCanceledException)
-                    {
-                        try { launched.Value.process.Kill(true); } catch { }
-                        // ensure cleanup even when cancelled via button
-                        try { Services.SteamService.DeleteTrackedManifests(); } catch { }
-                        try { launched.Value.process.WaitForExit(2000); } catch { }
-                        StatusMessage = $"[{i + 1}/{pending.Count}] Stopped: {quest.GameName}";
-                        ActiveSpoofQuestName = null;
-                        wasCancelled = true;
-                        break;
-                    }
-                    // manual close detection via exit code 1
-                    if (launched.Value.process.ExitCode != 0)
-                    {
-                        StatusMessage = $"[{i + 1}/{pending.Count}] Cancelled: {quest.GameName} — stopping sequence";
-                        try { Services.SteamService.DeleteTrackedManifests(); } catch { }
-                        ActiveSpoofQuestName = null;
-                        break;
-                    }
-                    // natural finish: also cleanup manifest immediately (don't wait for app close)
-                    try { Services.SteamService.DeleteTrackedManifests(); } catch { }
-                }
+                var launched = await RunSingleAsync(quest, i);
+                if (launched is { ok: true, process: not null })
+                    running.Add((quest, launched.Value.process));
                 else
-                {
-                    await WaitForSpoofFinishAsync(_runAllCts.Token);
-                    if (_runAllCts.Token.IsCancellationRequested) { wasCancelled = true; break; }
-                    // steam mode without process: check if quest was marked completed (natural finish writes file)
-                    var ids = Config.LoadCompletedQuestIds();
-                    if (!ids.Contains(quest.Id))
-                    {
-                        StatusMessage = $"[{i + 1}/{pending.Count}] Cancelled: {quest.GameName} — stopping sequence";
-                        try { Services.SteamService.DeleteTrackedManifests(); } catch { }
-                        break;
-                    }
-                    try { Services.SteamService.DeleteTrackedManifests(); } catch { }
-                }
-                if (wasCancelled) break;
-                MarkCompleted(quest);
-                anyCompleted = true;
-                StatusMessage = $"[{i + 1}/{pending.Count}] Completed: {quest.GameName}";
+                    failed++;
             }
+
+            if (running.Count == 0)
+            {
+                StatusMessage = ct.IsCancellationRequested
+                    ? "Quest run cancelled."
+                    : "Could not start any quest — check the log/status for details.";
+                return;
+            }
+
+            StatusMessage = $"Running {running.Count} quest(s) at the same time...";
+            RunAllText = $"Running {running.Count}/{pending.Count} — click to stop";
+
+            var finished = new HashSet<QuestItem>();
+            while (!ct.IsCancellationRequested && finished.Count < running.Count)
+            {
+                foreach (var (quest, process) in running)
+                {
+                    if (finished.Contains(quest)) continue;
+
+                    bool exited;
+                    try { exited = process.HasExited; } catch { exited = true; }
+                    if (!exited) continue;
+
+                    int exitCode;
+                    try { exitCode = process.ExitCode; } catch { exitCode = -1; }
+
+                    finished.Add(quest);
+                    if (exitCode == 0)
+                    {
+                        MarkCompleted(quest);
+                        anyCompleted = true;
+                        StatusMessage = $"Completed: {quest.GameName} ({finished.Count}/{running.Count})";
+                    }
+                    else
+                    {
+                        // Closing one timer window must not stop the rest of the batch.
+                        StatusMessage = $"Stopped: {quest.GameName} ({finished.Count}/{running.Count})";
+                    }
+                }
+
+                var active = running.Count - finished.Count;
+                RunAllText = $"Running {active}/{pending.Count} — click to stop";
+
+                if (finished.Count < running.Count)
+                {
+                    try { await Task.Delay(500, ct); }
+                    catch (OperationCanceledException) { break; }
+                }
+            }
+
+            if (ct.IsCancellationRequested)
+                StatusMessage = "Stopping all quests...";
         }
         finally
         {
+            // Stop anything still counting down (Stop button or an aborted launch).
+            foreach (var (_, process) in running)
+            {
+                try { if (!process.HasExited) process.Kill(true); } catch { }
+            }
+
+            // Steam manifests stay in place while any Steam quest is still running,
+            // so cleanup happens once here instead of after every quest.
+            try { Services.SteamService.DeleteTrackedManifests(); } catch { }
+            _steamVm.ActiveSpoofQuestName = null;
+
             IsRunningAll = false;
             _runAllCts?.Dispose();
             _runAllCts = null;
             RunAllText = "Run all quests";
             RefreshActionButtons();
             StatusMessage = anyCompleted
-                ? "Quest sequence finished — claim from the header Claim button when ready."
-                : "Quest sequence finished.";
+                ? "All quests finished — claim from the header Claim button when ready."
+                : "Quest run finished.";
             if (anyCompleted) await LoadAsync();
         }
     }
 
-    private async Task<(bool ok, System.Diagnostics.Process? process)?> RunSingleAsync(QuestItem quest)
+    private async Task<(bool ok, System.Diagnostics.Process? process)?> RunSingleAsync(QuestItem quest, int stackIndex = 0)
     {
         try
         {
@@ -868,8 +904,12 @@ public partial class QuestsViewModel : ObservableObject
             var game = matches.FirstOrDefault();
             if (game != null && DiscordDatabase.NeedsSteamSpoof(game, out var steamAppId))
             {
-                await _steamVm.SpoofInternalAsync(new SteamGameDisplayItem { Id = steamAppId, Name = quest.GameName }, quest.Id);
-                return (true, null);
+                // Run All tracks this process itself and cleans manifests once at the
+                // end, so the per-spoof exit handler must stay out of the way.
+                var steamProcess = await _steamVm.SpoofInternalAsync(
+                    new SteamGameDisplayItem { Id = steamAppId, Name = quest.GameName },
+                    quest.Id, attachExitHandler: false, stackIndex: stackIndex);
+                return (steamProcess != null, steamProcess);
             }
             var exeName = game != null ? DiscordDatabase.GetWin32Executable(game) : null;
             var usedAppMetadata = false;
@@ -882,21 +922,10 @@ public partial class QuestsViewModel : ObservableObject
             var path = _faker.CreateFakeGame(exeName);
             if (path == null) return (false, null);
             var ipcAppId = usedAppMetadata ? quest.ApplicationId : null;
-            if (_faker.LaunchExecutable(path, out var proc, game?.Name ?? quest.GameName, quest.Id, ipcAppId)) return (true, proc);
+            if (_faker.LaunchExecutable(path, out var proc, game?.Name ?? quest.GameName, quest.Id, ipcAppId, stackIndex)) return (true, proc);
             return (false, null);
         }
         catch { return (false, null); }
-    }
-
-    private async Task WaitForSpoofFinishAsync(CancellationToken ct)
-    {
-        while (!ct.IsCancellationRequested)
-        {
-            try { await Task.Delay(5000, ct); } catch (TaskCanceledException) { break; }
-            if (ct.IsCancellationRequested) break;
-            var alive = System.Diagnostics.Process.GetProcessesByName("OrbSpoofer").Any(p => { try { return p.MainWindowTitle.Contains("Timer", StringComparison.OrdinalIgnoreCase); } catch { return false; } });
-            if (!alive) break;
-        }
     }
 
     private void MarkCompleted(QuestItem quest)

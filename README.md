@@ -8,7 +8,7 @@
 [![WPF](https://img.shields.io/badge/WPF-Desktop-5865f2?style=flat-square&logo=windows&logoColor=white&labelColor=1a1a2e)](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/)
 [![Platform](https://img.shields.io/badge/Windows-10%2F11-00a4ef?style=flat-square&logo=windows&logoColor=white&labelColor=1a1a2e)](https://github.com/ZavalaSebas/OrbSpoofer)
 [![License](https://img.shields.io/badge/License-GPL%20v3-ff4444?style=flat-square&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e)](./LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.4.0-57F287?style=flat-square&labelColor=1a1a2e)](https://github.com/ZavalaSebas/OrbSpoofer/releases)
+[![Version](https://img.shields.io/badge/Version-2.5.0-57F287?style=flat-square&labelColor=1a1a2e)](https://github.com/ZavalaSebas/OrbSpoofer/releases)
 [![Downloads](https://img.shields.io/github/downloads/ZavalaSebas/OrbSpoofer/total?style=flat-square&color=57F287&labelColor=1a1a2e)](https://github.com/ZavalaSebas/OrbSpoofer/releases)
 
 <br/>
@@ -21,7 +21,7 @@ Automate Discord orb quests without downloading games :)
 
 <br/>
 
-> **✨ New in 2.4.0 — more quests, fewer bugs.** Firefox Browser and EA Sports FC 27 quests now work; quests resolve to the right game (no more *Test* or a false *Steam required*), Steam/Discord restart is offered automatically, and every dialog follows the app theme. [See changelog](./CHANGELOG.md#240--2026-10-30).
+> **✨ New in 2.5.0 — every quest at once.** Run All now starts every spoofable quest simultaneously, each in its own cascaded timer; closing one stops only that quest and Stop cancels the batch. The Marathon quest now spoofs the real base game and `Marathon.exe`, plus launcher-only Steam entries. [See changelog](./CHANGELOG.md#250--2026-12-09).
 
 <br/>
 
@@ -150,7 +150,7 @@ When OrbSpoofer launches, it automatically fetches all active Discord quests fro
 **A few things to know:**
 
 - Every quest shows a **type badge** (🎮 Play, 📡 Stream, 📺 Video…) and a **region badge** (🌍 Global, 📍 US only, 🚫 Not in …); filter by type with the chips or by region in Settings
-- Only **PLAY_ON_DESKTOP** quests can be spoofed; the rest open in Discord. `Run All` skips non-spoofable quests automatically
+- Only **PLAY_ON_DESKTOP** quests can be spoofed; the rest open in Discord. `Run All` skips non-spoofable quests and starts every playable one **at the same time** (closing one timer only stops that quest; the button switches to Stop for the whole batch)
 - Apps missing from Discord's game list (browsers like **Firefox**) still work: OrbSpoofer reads their public app metadata for the executable and reports Discord activity over IPC while the timer runs, so the quest is credited without a process-name guess
 - **⚠ Steam required** means the game is only on Steam with no Discord executable (like EA Sports FC 27) — OrbSpoofer switches to Steam Quest mode and offers to restart Steam + Discord so the fake manifest is picked up
 - Promotional quests (published by Discord) are filtered out

@@ -178,7 +178,7 @@ public class GameFaker
 
     // Overload that returns the launched timer Process — allows waiting for
     // it to finish (Run-all sequence) instead of polling by window title.
-    public bool LaunchExecutable(string exePath, out Process? launchedProcess, string? gameName = null, string? questId = null, string? discordAppId = null)
+    public bool LaunchExecutable(string exePath, out Process? launchedProcess, string? gameName = null, string? questId = null, string? discordAppId = null, int stackIndex = 0)
     {
         launchedProcess = null;
         try
@@ -191,6 +191,10 @@ public class GameFaker
                 args += $" --quest-id \"{questId}\"";
             if (!string.IsNullOrEmpty(discordAppId))
                 args += $" --discord-app-id \"{discordAppId}\"";
+            // Run All launches every timer at once; each one cascades so the windows
+            // don't sit exactly on top of each other.
+            if (stackIndex > 0)
+                args += $" --stack-index {stackIndex}";
 
             var psi = new ProcessStartInfo
             {
