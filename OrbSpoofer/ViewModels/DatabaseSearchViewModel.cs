@@ -117,7 +117,7 @@ public partial class DatabaseSearchViewModel : ObservableObject
     private void Spoof(GameDisplayItem? item)
     {
         if (item == null) return;
-        var exeName = DiscordDatabase.GetWin32Executable(item.Game);
+        var exeName = _db.GetSpoofExecutable(item.Game);
         if (exeName == null)
         {
             _dialogs.ShowInfo("No executable found",

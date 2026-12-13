@@ -99,18 +99,16 @@ public partial class UnifiedSearchViewModel : ObservableObject
             else StatusMessage = $"Failed to launch: {exeName}";
             return;
         }
-        if (item.DiscordGame != null && DiscordDatabase.GetWin32Executable(item.DiscordGame) is { } exe)
+        if (item.DiscordGame != null && _db.GetSpoofExecutable(item.DiscordGame) is { } exe)
         {
-            var display = new GameDisplayItem { Name = item.Name, Game = item.DiscordGame };
-            var exe2 = DiscordDatabase.GetWin32Executable(display.Game)!;
-            StatusMessage = $"Creating fake process: {exe2}...";
-            var path = _faker.CreateFakeGame(exe2);
-            if (path != null && _faker.LaunchExecutable(path, out var proc3, exe2))
+            StatusMessage = $"Creating fake process: {exe}...";
+            var path = _faker.CreateFakeGame(exe);
+            if (path != null && _faker.LaunchExecutable(path, out var proc3, exe))
             {
-                StatusMessage = $"Running: {exe2} — Discord should detect the game";
+                StatusMessage = $"Running: {exe} — Discord should detect the game";
                 if (proc3 != null) { try { proc3.EnableRaisingEvents = true; proc3.Exited += (_, _) => System.Windows.Application.Current?.Dispatcher.Invoke(() => { try { StatusMessage = proc3.ExitCode != 0 ? "Spoof ended" : "Spoof completed"; } catch { } }); } catch { } }
             }
-            else StatusMessage = $"Failed to launch: {exe2}";
+            else StatusMessage = $"Failed to launch: {exe}";
             return;
         }
         if (item.SteamAppId is int sid and > 0)

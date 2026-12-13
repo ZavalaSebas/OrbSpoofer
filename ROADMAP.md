@@ -15,6 +15,7 @@ Direction for OrbSpoofer. Checked = shipped, unchecked = planned.
 - [x] Correct quest matching (2.4.0): `application.id` first, whole-word name fallback; no false `Test` title or `Steam required` chip
 - [x] Parallel Run All (2.5.0): every spoofable quest starts at once in its own cascaded timer; closing one keeps the batch running and Stop cancels it
 - [x] Marathon / multi-SKU quests (2.5.0): pick the base Steam game among every linked SKU and place the real game binary instead of the launcher
+- [x] Collision-safe executables (2.5.1): spoofs pick the exe no other detectable app claims, so EXODUS is credited as EXODUS instead of Zombieville USA 3D
 - [x] Hall of Fame / Special Thanks + Thanks Trang! pill (2.1.3)
 - [x] Landing page visual overhaul (2.1.3)
 - [x] All quest types (play/stream/video/activity) + region badges + Discord deep link
@@ -43,7 +44,7 @@ Direction for OrbSpoofer. Checked = shipped, unchecked = planned.
 ### Polish
 - [x] Release 2.2.0 (version bump + WhatsNew + push)
 - [x] Download counter (README badge + in-app stat + running total in release notes)
-- [x] Release 2.5.0 (version bump + WhatsNew + changelog, docs refreshed)
+- [x] Release 2.5.1 (version bump + WhatsNew + changelog, docs refreshed)
 - [x] 3.0 visual foundation (tokens, shell, section headings, mission radar, contextual pills, empty states)
 
 ### Epic (future major)

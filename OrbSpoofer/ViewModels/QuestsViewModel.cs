@@ -542,7 +542,7 @@ public partial class QuestsViewModel : ObservableObject
             return;
         }
 
-        var exeName = game != null ? DiscordDatabase.GetWin32Executable(game) : null;
+        var exeName = game != null ? _db.GetSpoofExecutable(game) : null;
         var usedAppMetadata = false;
         if (exeName == null && !string.IsNullOrEmpty(quest.ApplicationId))
         {
@@ -911,7 +911,7 @@ public partial class QuestsViewModel : ObservableObject
                     quest.Id, attachExitHandler: false, stackIndex: stackIndex);
                 return (steamProcess != null, steamProcess);
             }
-            var exeName = game != null ? DiscordDatabase.GetWin32Executable(game) : null;
+            var exeName = game != null ? _db.GetSpoofExecutable(game) : null;
             var usedAppMetadata = false;
             if (exeName == null && !string.IsNullOrEmpty(quest.ApplicationId))
             {

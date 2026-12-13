@@ -148,6 +148,61 @@ public class DiscordDatabaseTests
     }
 
     [Fact]
+    public void GetSpoofExecutable_PrefersNameNotSharedWithAnotherGame()
+    {
+        var db = new DiscordDatabase();
+        var exodus = new DiscordGame { Id = "1579636392680751104", Name = "EXODUS" };
+        exodus.Executables.Add(new DiscordExecutable { Os = "win32", Name = "exodus-win64-shipping.exe" });
+        exodus.Executables.Add(new DiscordExecutable { Os = "win32", Name = "exodus.exe" });
+        var zombieville = new DiscordGame { Id = "1350257247292358678", Name = "Zombieville USA 3D" };
+        zombieville.Executables.Add(new DiscordExecutable { Os = "win32", Name = "win64/exodus-win64-shipping.exe" });
+        db.Games.Add(exodus);
+        db.Games.Add(zombieville);
+
+        // Both apps claim exodus-win64-shipping.exe; Discord credited Zombieville.
+        // exodus.exe is unique to EXODUS, so the spoof must use that one.
+        Assert.Equal("exodus.exe", db.GetSpoofExecutable(exodus));
+    }
+
+    [Fact]
+    public void GetSpoofExecutable_AllCandidatesShared_FallsBackToFirst()
+    {
+        var db = new DiscordDatabase();
+        var first = new DiscordGame { Id = "1", Name = "First" };
+        first.Executables.Add(new DiscordExecutable { Os = "win32", Name = "shared.exe" });
+        first.Executables.Add(new DiscordExecutable { Os = "win32", Name = "also-shared.exe" });
+        var second = new DiscordGame { Id = "2", Name = "Second" };
+        second.Executables.Add(new DiscordExecutable { Os = "win32", Name = "shared.exe" });
+        second.Executables.Add(new DiscordExecutable { Os = "win32", Name = "also-shared.exe" });
+        db.Games.Add(first);
+        db.Games.Add(second);
+
+        Assert.Equal("shared.exe", db.GetSpoofExecutable(first));
+    }
+
+    [Fact]
+    public void GetSpoofExecutable_SingleCandidate_ReturnsIt()
+    {
+        var db = new DiscordDatabase();
+        var game = new DiscordGame { Id = "1", Name = "Game" };
+        game.Executables.Add(new DiscordExecutable { Os = "win32", Name = "game.exe" });
+        db.Games.Add(game);
+
+        Assert.Equal("game.exe", db.GetSpoofExecutable(game));
+    }
+
+    [Fact]
+    public void GetSpoofExecutable_NoWin32_ReturnsNull()
+    {
+        var db = new DiscordDatabase();
+        var game = new DiscordGame { Id = "1", Name = "Game" };
+        game.Executables.Add(new DiscordExecutable { Os = "osx", Name = "game-mac" });
+        db.Games.Add(game);
+
+        Assert.Null(db.GetSpoofExecutable(game));
+    }
+
+    [Fact]
     public void GetWin32Executable_NoWin32Exes_ReturnsNull()
     {
         var game = new DiscordGame();

@@ -98,7 +98,7 @@ public partial class SteamSearchViewModel : ObservableObject
                 System.Diagnostics.Debug.WriteLine($"Steam quest {item.Name}: using base app {info.AppId} ({info.Type}) instead of {item.Id}");
 
             // Discord's own executable list is authoritative when present.
-            var discordExe = discordGame != null ? DiscordDatabase.GetWin32Executable(discordGame) : null;
+            var discordExe = discordGame != null ? _db.GetSpoofExecutable(discordGame) : null;
             if (!string.IsNullOrEmpty(discordExe))
             {
                 info.Executable = discordExe;

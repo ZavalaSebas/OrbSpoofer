@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.5.1] - 2026-12-13
+
+### Fixed
+- **EXODUS quest credited as Zombieville USA 3D:** both apps list `exodus-win64-shipping.exe`, so Discord matched the spoofed process to the wrong game. Spoofs now prefer an executable that no other detectable app claims (`exodus.exe`) and only fall back to a shared name when there is no alternative
+
 ## [2.5.0] - 2026-12-09
 
 ### Added

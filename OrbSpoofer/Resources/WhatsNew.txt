@@ -1,4 +1,3 @@
-Run All now starts every quest at the same time, each in its own timer window
-Closing one timer stops only that quest; Stop cancels the whole batch
-Marathon quest fixed: the spoof now uses the base game and the real Marathon.exe
-Launcher-only Steam games now spoof the actual game binary
+EXODUS quest fixed: Discord no longer detects it as Zombieville USA 3D
+Spoofs now prefer an executable that no other game claims
+Applies to Active Quests, Run All, search and Steam mode

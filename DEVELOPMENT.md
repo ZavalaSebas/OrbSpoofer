@@ -57,7 +57,7 @@ OrbSpoofer/
 │       ├── WelcomeWindow.xaml.cs  # First-launch welcome + version-checked sentinel
 │       ├── InfoDialog.xaml.cs     # Themed dialog for warnings (no executable, etc.)
 │       └── ConfirmDialog.xaml.cs  # Themed yes/no + informed-consent dialog (restart prompt, etc.)
-├── OrbSpoofer.Tests/              # xUnit test project (139 tests)
+├── OrbSpoofer.Tests/              # xUnit test project (143 tests)
 │   ├── DiscordDatabaseTests.cs    # Search, filtering, exe matching, Steam SKU helpers
 │   ├── SteamServiceTests.cs       # Manifest generation, depots, ParseAppInfo, install paths
 │   ├── UnifiedSearchTests.cs      # Merge, badges, de-duplication, manual fallback
@@ -128,7 +128,7 @@ Benefits: human-readable, merge-friendly, no VS-generated garbage.
 - The HTTP client timeout is `Config.RequestTimeout` (10 seconds)
 - Assembly version must match csproj `<Version>` or the update check will compare wrong values
 
-## Tests (139 xUnit tests)
+## Tests (143 xUnit tests)
 
 Run with: `dotnet test OrbSpoofer.slnx`
 
@@ -208,6 +208,7 @@ A quest carries `application.id` (the game's Discord app) and `messages.game_tit
 - `IndexOfWholePhrase` only accepts a hit when the characters before/after are not letters/digits, so `test` inside `latest` is rejected while `Firefox` in `the latest Firefox Browser` matches
 - The closest name length wins (earliest match breaks ties), which prefers the real game (`Firefox`) over a shorter generic entry
 - `NeedsSteamMode` (the "⚠ Steam required" chip) now uses `NeedsSteamSpoof` — Steam SKU **and** no win32 exe. Apps that can be spoofed through app metadata (Firefox) no longer show it
+- `GetSpoofExecutable` avoids executable collisions: Discord maps a process to a game by exe name, and two apps can share one (`EXODUS` and `Zombieville USA 3D` both ship `exodus-win64-shipping.exe`). Spoofs pick the candidate claimed by the fewest apps (`exodus.exe` for EXODUS), so Discord credits the quest instead of the other game
 
 ### Missing executables (`DiscordDatabase.GetAppExecutablesAsync`)
 Some quests point at apps that Discord ships with but never lists in `applications/detectable` — browser quests are the usual case (Firefox: app `1491208267928703226` is absent from the 25k-entry list, and the "Firefox" entry that does exist has `executables: []`). `SpoofAsync` / `RunSingleAsync` therefore fall back to the public app metadata endpoint (`GET discord.com/api/v9/applications/{id}/rpc`, no auth) when the DB lookup yields no win32 exe:
@@ -537,4 +538,4 @@ bump v1.2.0
 | `OrbSpoofer/Helpers/DialogService.cs` | Themed dialogs (`InfoDialog`, `ConfirmDialog`) |
 | `OrbSpoofer/Services/NetworkHelper.cs` | HTTP client with User-Agent, JSON fetching, file download |
 | `.github/workflows/release.yml` | CI/CD: build → test → release on version bump |
-| `OrbSpoofer.Tests/` | 139 xUnit tests |
+| `OrbSpoofer.Tests/` | 143 xUnit tests |

@@ -8,7 +8,7 @@
 [![WPF](https://img.shields.io/badge/WPF-Desktop-5865f2?style=flat-square&logo=windows&logoColor=white&labelColor=1a1a2e)](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/)
 [![Platform](https://img.shields.io/badge/Windows-10%2F11-00a4ef?style=flat-square&logo=windows&logoColor=white&labelColor=1a1a2e)](https://github.com/ZavalaSebas/OrbSpoofer)
 [![License](https://img.shields.io/badge/License-GPL%20v3-ff4444?style=flat-square&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e)](./LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.5.0-57F287?style=flat-square&labelColor=1a1a2e)](https://github.com/ZavalaSebas/OrbSpoofer/releases)
+[![Version](https://img.shields.io/badge/Version-2.5.1-57F287?style=flat-square&labelColor=1a1a2e)](https://github.com/ZavalaSebas/OrbSpoofer/releases)
 [![Downloads](https://img.shields.io/github/downloads/ZavalaSebas/OrbSpoofer/total?style=flat-square&color=57F287&labelColor=1a1a2e)](https://github.com/ZavalaSebas/OrbSpoofer/releases)
 
 <br/>
@@ -21,7 +21,7 @@ Automate Discord orb quests without downloading games :)
 
 <br/>
 
-> **✨ New in 2.5.0 — every quest at once.** Run All now starts every spoofable quest simultaneously, each in its own cascaded timer; closing one stops only that quest and Stop cancels the batch. The Marathon quest now spoofs the real base game and `Marathon.exe`, plus launcher-only Steam entries. [See changelog](./CHANGELOG.md#250--2026-12-09).
+> **✨ New in 2.5.1 — EXODUS fix.** Discord no longer credits EXODUS as Zombieville USA 3D: spoofs now pick an executable that no other game claims. [See changelog](./CHANGELOG.md#251--2026-12-13).
 
 <br/>
 

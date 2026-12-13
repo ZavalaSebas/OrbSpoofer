@@ -103,6 +103,7 @@ public class DiscordDatabase
     private void ParseGames(JsonElement json)
     {
         Games.Clear();
+        _executableOwnerCounts = null;
         if (json.ValueKind != JsonValueKind.Array) return;
 
         foreach (var item in json.EnumerateArray())
@@ -202,6 +203,44 @@ public class DiscordDatabase
     {
         var candidates = FilterWin32Exes(game, skipPatterns: true);
         return candidates.Count > 0 ? candidates[0] : null;
+    }
+
+    private Dictionary<string, int>? _executableOwnerCounts;
+
+    /// <summary>Executable to launch for a spoof. Discord maps a running process to a
+    /// game by its executable name, and several detectable apps can share one name
+    /// (EXODUS ships <c>exodus-win64-shipping.exe</c>, which is also Zombieville USA 3D's
+    /// <c>win64/exodus-win64-shipping.exe</c>) — launching the shared name credits the
+    /// wrong game. Prefers the candidate with the fewest owners; falls back to the
+    /// first when every candidate is shared.</summary>
+    public string? GetSpoofExecutable(DiscordGame game)
+    {
+        var candidates = FilterWin32Exes(game, skipPatterns: true);
+        if (candidates.Count <= 1) return candidates.FirstOrDefault();
+
+        var owners = GetExecutableOwnerCounts();
+        return candidates
+            .OrderBy(c => owners.GetValueOrDefault(Path.GetFileName(c), 0))
+            .First();
+    }
+
+    private Dictionary<string, int> GetExecutableOwnerCounts()
+    {
+        if (_executableOwnerCounts != null) return _executableOwnerCounts;
+
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var game in Games)
+        {
+            foreach (var exe in FilterWin32Exes(game, skipPatterns: false))
+            {
+                var name = Path.GetFileName(exe);
+                if (string.IsNullOrEmpty(name)) continue;
+                counts[name] = counts.GetValueOrDefault(name) + 1;
+            }
+        }
+
+        _executableOwnerCounts = counts;
+        return counts;
     }
 
     private readonly Dictionary<string, List<string>> _appExecutableCache = [];
